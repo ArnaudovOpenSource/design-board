@@ -1,0 +1,974 @@
+/*
+ * Board chrome. Every color is a token on <html data-ui="dark|light"> (set by the ui slice); Tailwind
+ * utilities map onto them (bg-panel, text-fg-2, border-line, bg-accent …) so every panel picks
+ * up both chrome themes for free. Canvas nodes use the lp-* classes below; --z (the camera zoom) is set
+ * on .lp-canvas by the canvas so labels and hairlines keep a constant on-screen size without React
+ * re-renders.
+ */
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-ui="dark"], [data-ui="dark"] *));
+@custom-variant light (&:where([data-ui="light"], [data-ui="light"] *));
+
+/* ── chrome tokens ─────────────────────────────────────────────────────────── */
+:root,
+[data-ui="dark"] {
+  /* the canvas in the Design Board mark */
+  --mark-tile: #17161f;
+  --mark-line: rgb(255 255 255 / 0.18);
+  --ui-canvas: #1e1e1e;
+  --ui-panel: #2c2c2c;
+  --ui-panel-2: #252525; /* sunken: inputs, wells */
+  --ui-raised: #383838; /* menus, popovers, tooltips */
+  --ui-hover: rgb(255 255 255 / 0.06);
+  --ui-active: rgb(255 255 255 / 0.1);
+  --ui-line: #383838; /* hairlines between regions */
+  --ui-line-soft: rgb(255 255 255 / 0.07); /* dividers inside panels */
+  --ui-line-strong: #4b4b4b; /* control borders */
+  --ui-fg: #f2f2f2;
+  --ui-fg-2: #b3b3b3;
+  --ui-fg-3: #9a9a9a; /* 4.96:1 on the panel (was #7d7d7d, 3.4:1) */
+  --ui-accent: #0d99ff; /* selection, rings, outlines */
+  --ui-accent-hover: #2aa5ff;
+  --ui-accent-fill: #0b78c9; /* fills behind white text: 4.6:1 (#0d99ff was 3:1) */
+  --ui-accent-fill-hover: #0a6fbd;
+  --ui-accent-soft: rgb(13 153 255 / 0.2);
+  --ui-accent-fg: #6cc0ff; /* accent used as text */
+  --ui-on-accent: #ffffff;
+  --ui-danger: #f3604a;
+  --ui-warn: #f5c04a;
+  --ui-ok: #3ccf7f;
+  --ui-proposal: #a97bff; /* proposal accents and text on dark panels */
+  --ui-proposal-fill: #7c4ce0; /* behind white text: 5.3:1 */
+  --ui-shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.35), 0 10px 32px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.3);
+  --ui-scroll: rgb(255 255 255 / 0.16);
+  /* canvas */
+  --ui-section-fill: rgb(255 255 255 / 0.028);
+  --ui-section-line: rgb(255 255 255 / 0.075);
+  --ui-label: #a8a8a8;
+  --ui-label-dim: #949494; /* 5.5:1 on the canvas (was 3.3:1) */
+  --ui-frame-line: rgb(255 255 255 / 0.08);
+  --ui-frame-shadow: 0 0 0 0 transparent;
+  --ui-hatch: rgb(255 255 255 / 0.035);
+  color-scheme: dark;
+}
+
+[data-ui="light"] {
+  --mark-tile: #f3f1fb;
+  --mark-line: rgb(30 30 60 / 0.14);
+  --ui-canvas: #f3f3f3;
+  --ui-panel: #ffffff;
+  --ui-panel-2: #f5f5f5;
+  --ui-raised: #ffffff;
+  --ui-hover: rgb(0 0 0 / 0.045);
+  --ui-active: rgb(0 0 0 / 0.08);
+  --ui-line: #e6e6e6;
+  --ui-line-soft: rgb(0 0 0 / 0.06);
+  --ui-line-strong: #d0d0d0;
+  --ui-fg: #1f1f1f;
+  --ui-fg-2: #5e5e5e;
+  --ui-fg-3: #6e6e6e; /* 4.6:1 on the canvas, 5.1:1 on panels (was #949494, 3:1) */
+  --ui-accent: #0d99ff;
+  --ui-accent-hover: #0a8ae8;
+  --ui-accent-fill: #0b78c9;
+  --ui-accent-fill-hover: #0a6fbd;
+  --ui-accent-soft: rgb(13 153 255 / 0.13);
+  --ui-accent-fg: #0a7fd6;
+  --ui-on-accent: #ffffff;
+  --ui-danger: #dc3b23;
+  --ui-warn: #8a6400; /* 5.4:1 on white (was #b7860b, 3.3:1) */
+  --ui-ok: #149e57;
+  --ui-proposal: #7c4ce0;
+  --ui-proposal-fill: #7c4ce0;
+  --ui-shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.07), 0 10px 32px rgb(0 0 0 / 0.13), 0 2px 6px rgb(0 0 0 / 0.06);
+  --ui-scroll: rgb(0 0 0 / 0.16);
+  --ui-section-fill: rgb(0 0 0 / 0.022);
+  --ui-section-line: rgb(0 0 0 / 0.07);
+  --ui-label: #595959;
+  --ui-label-dim: #6c6c6c; /* 4.7:1 on the canvas (was #a8a8a8, 2.1:1) */
+  --ui-frame-line: rgb(0 0 0 / 0.07);
+  --ui-frame-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.06);
+  --ui-hatch: rgb(0 0 0 / 0.03);
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-2xs: 11px;
+  --text-2xs--line-height: 16px;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+
+  --color-canvas: var(--ui-canvas);
+  --color-panel: var(--ui-panel);
+  --color-panel-2: var(--ui-panel-2);
+  --color-raised: var(--ui-raised);
+  --color-hover: var(--ui-hover);
+  --color-active: var(--ui-active);
+  --color-line: var(--ui-line);
+  --color-line-soft: var(--ui-line-soft);
+  --color-line-strong: var(--ui-line-strong);
+  --color-fg: var(--ui-fg);
+  --color-fg-2: var(--ui-fg-2);
+  --color-fg-3: var(--ui-fg-3);
+  --color-accent: var(--ui-accent-fill);
+  --color-accent-hover: var(--ui-accent-fill-hover);
+  --color-accent-soft: var(--ui-accent-soft);
+  --color-accent-fg: var(--ui-accent-fg);
+  --color-on-accent: var(--ui-on-accent);
+  --color-danger: var(--ui-danger);
+  --color-warn: var(--ui-warn);
+  --color-ok: var(--ui-ok);
+  --color-proposal: var(--ui-proposal);
+
+  --shadow-pop: var(--ui-shadow-pop);
+}
+
+/* ── base ──────────────────────────────────────────────────────────────────── */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  body {
+    background: var(--ui-canvas);
+    color: var(--ui-fg);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    line-height: 16px;
+    font-feature-settings: "cv11", "ss03";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overscroll-behavior: none;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: -2px;
+  }
+
+  ::selection {
+    background: var(--ui-accent-soft);
+  }
+
+  /* thin, quiet scrollbars in the chrome */
+  .lp-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-scroll) transparent;
+  }
+  .lp-scroll::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  .lp-scroll::-webkit-scrollbar-thumb {
+    background: var(--ui-scroll);
+    border-radius: 10px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+  .lp-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  kbd,
+  .lp-kbd {
+    font-family: var(--font-sans);
+    font-size: 10px;
+    line-height: 16px;
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: 4px;
+    text-align: center;
+    color: var(--ui-fg-2);
+    background: var(--ui-active);
+    display: inline-block;
+  }
+
+  @keyframes lp-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes lp-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+  @keyframes lp-pop {
+    from {
+      opacity: 0;
+      transform: translateY(-2px) scale(0.98);
+    }
+  }
+  @keyframes lp-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  .lp-anim-in {
+    animation: lp-pop 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .lp-anim-fade {
+    animation: lp-fade 160ms ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lp-anim-in,
+    .lp-anim-fade {
+      animation: none;
+    }
+  }
+}
+
+/* ── canvas (components layer: Tailwind utilities still win) ─────────────────── */
+@layer components {
+  .lp-node {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* hover / selection / inspect ring — constant on-screen width */
+  .lp-ring {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow: 0 0 0 calc(1px / var(--z)) var(--ui-accent);
+    opacity: 0;
+    z-index: 6;
+  }
+  .lp-canvas.tool-move .react-flow__node:hover .lp-ring,
+  .lp-node[data-hover] .lp-ring {
+    opacity: 1;
+  }
+  .lp-node[data-selected] .lp-ring {
+    opacity: 1;
+    box-shadow: 0 0 0 calc(1.5px / var(--z)) var(--ui-accent);
+  }
+  .lp-node[data-entered] .lp-ring {
+    opacity: 1;
+    box-shadow:
+      0 0 0 calc(2px / var(--z)) var(--ui-accent),
+      0 0 0 calc(6px / var(--z)) rgb(13 153 255 / 0.18);
+  }
+
+  /* labels above frames/clips/images: constant 11 px, truncated to the node's on-screen width */
+  .lp-caption {
+    position: absolute;
+    left: 0;
+    bottom: 100%;
+    height: 0;
+    width: 100%;
+    pointer-events: none;
+  }
+  .lp-caption-row {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: calc(var(--w) * var(--z) * 1px);
+    height: 24px;
+    padding-bottom: 6px;
+    transform: scale(calc(1 / var(--z)));
+    transform-origin: 0 100%;
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+    color: var(--ui-label);
+  }
+  .lp-caption-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+    color: var(--ui-label);
+    pointer-events: auto;
+  }
+  .lp-node[data-selected] .lp-caption-name,
+  .lp-node[data-entered] .lp-caption-name {
+    color: var(--ui-accent-fg);
+  }
+  .lp-caption-meta {
+    flex: 0 100 auto;
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ui-label-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .lp-badge {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 16px;
+    letter-spacing: 0.01em;
+    pointer-events: auto;
+  }
+  .lp-badge--proposal {
+    color: #fff;
+    background: var(--ui-proposal-fill);
+  }
+  .lp-badge--inspect {
+    color: var(--ui-on-accent);
+    background: var(--ui-accent-fill);
+  }
+  .lp-badge--warn {
+    color: var(--ui-warn);
+    background: color-mix(in srgb, var(--ui-warn) 14%, transparent);
+    cursor: pointer;
+  }
+  .lp-badge--fail {
+    color: var(--ui-danger);
+    background: color-mix(in srgb, var(--ui-danger) 14%, transparent);
+    cursor: pointer;
+  }
+  .lp-badge--warn:hover,
+  .lp-badge--fail:hover {
+    filter: brightness(1.15);
+  }
+  .lp-badge--muted {
+    color: var(--ui-label);
+    background: var(--ui-hover);
+  }
+
+  /* frame surface */
+  .lp-surface {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: var(--frame-bg, #ffffff);
+    box-shadow:
+      0 0 0 calc(1px / var(--z)) var(--ui-frame-line),
+      var(--ui-frame-shadow);
+    contain: layout paint;
+  }
+  .lp-thumb {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .lp-thumb--hi {
+    opacity: 0;
+    transition: opacity 140ms ease-out;
+  }
+  .lp-thumb--hi[data-loaded] {
+    opacity: 1;
+  }
+  .lp-live {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border: 0;
+    margin: 0;
+    display: block;
+    background: transparent;
+    opacity: 0;
+    transition: opacity 180ms ease-out;
+  }
+  .lp-live[data-loaded] {
+    opacity: 1;
+  }
+  .lp-overlay-host {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* fold line at the capture viewport height */
+  .lp-fold {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+    border-top: calc(1px / var(--z)) dashed rgb(13 153 255 / 0.75);
+    pointer-events: none;
+    z-index: 5;
+  }
+  .lp-fold-tag {
+    position: absolute;
+    right: 0;
+    top: 0;
+    transform: scale(calc(1 / var(--z)));
+    transform-origin: 100% 0;
+    margin-top: 0;
+    padding: 1px 5px;
+    font-size: 10px;
+    line-height: 14px;
+    font-weight: 600;
+    color: #fff;
+    background: rgb(13 153 255 / 0.85);
+    border-radius: 0 0 0 4px;
+    white-space: nowrap;
+  }
+
+  /* a frame cut at maxFrameHeight: torn bottom edge */
+  .lp-cut {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(18px / var(--z));
+    pointer-events: auto;
+    z-index: 5;
+    background:
+      linear-gradient(135deg, transparent 0 50%, var(--ui-canvas) 50%) 0 100% / calc(14px / var(--z)) calc(14px / var(--z)) repeat-x,
+      linear-gradient(225deg, transparent 0 50%, var(--ui-canvas) 50%) 0 100% / calc(14px / var(--z)) calc(14px / var(--z)) repeat-x;
+  }
+  .lp-cut-tag {
+    position: absolute;
+    left: 50%;
+    bottom: calc(20px / var(--z));
+    transform: translateX(-50%) scale(calc(1 / var(--z)));
+    transform-origin: 50% 100%;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    line-height: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: #fff;
+    background: rgb(200 55 31 / 0.88);
+  }
+
+  /* element outlines of a clip: outside the clipped surface so tags can sit below the clip */
+  .lp-clip-overlay {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* placeholder for a frame that was not captured */
+  .lp-missing {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    padding: 10%;
+    text-align: center;
+    color: var(--ui-fg-3);
+    border: calc(1.5px / var(--z)) dashed var(--ui-line-strong);
+    background: repeating-linear-gradient(-45deg, transparent 0 18px, var(--ui-hatch) 18px 36px);
+  }
+  .lp-missing-title {
+    font-weight: 600;
+    color: var(--ui-fg-2);
+  }
+  .lp-missing-msg {
+    max-width: 34em;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    line-height: 1.4;
+  }
+  .lp-missing-id {
+    font-family: var(--font-mono);
+    opacity: 0.8;
+  }
+
+  /* section */
+  .lp-section {
+    position: absolute;
+    inset: 0;
+    border-radius: 48px;
+    background: var(--ui-section-fill);
+    box-shadow: inset 0 0 0 calc(1px / var(--z)) var(--ui-section-line);
+  }
+  .lp-section-head {
+    position: absolute;
+    left: 96px;
+    top: 80px;
+    max-width: calc(100% - 192px);
+    pointer-events: auto;
+    transition: opacity 120ms;
+  }
+  .lp-section-eyebrow {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ui-fg-3);
+  }
+  .lp-section-title {
+    margin-top: 8px;
+    font-size: 56px;
+    line-height: 64px;
+    font-weight: 650;
+    letter-spacing: -0.022em;
+    color: var(--ui-fg);
+  }
+  .lp-section-desc {
+    margin-top: 12px;
+    font-size: 24px;
+    line-height: 34px;
+    color: var(--ui-fg-2);
+  }
+  /* zoomed out: the section name as a constant-size tag just above its top-left corner (outside, so it
+     never collides with the section's own content or the captions of its frames). Rendered through the
+     viewport portal at the section's world position (.lp-section-chip-anchor), above all nodes. */
+  .lp-section-chip-anchor {
+    position: absolute;
+    /* frames and clips are z-index 1 in the same stacking context; the portal comes after them in
+       tree order, so 1 paints the chip above them and below notes (2) and comment pins (1000) */
+    z-index: 1;
+    width: calc(var(--w) * 1px);
+    height: 0;
+    pointer-events: none;
+  }
+  .lp-section-chip {
+    cursor: default;
+    position: absolute;
+    left: 0;
+    bottom: 100%;
+    transform: scale(calc(1 / var(--z)));
+    transform-origin: 0 100%;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    max-width: calc(var(--w) * var(--z) * 1px);
+    margin: 0 0 6px 0;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--ui-panel);
+    box-shadow: 0 0 0 1px var(--ui-line-soft), 0 1px 3px rgb(0 0 0 / 0.12);
+    white-space: nowrap;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--ui-fg);
+    pointer-events: auto;
+  }
+  /* no room above (a section stacked right under another): the chip sits just inside the top-left
+     corner, so the name never covers the section above */
+  .lp-section-chip-anchor[data-inside] .lp-section-chip {
+    top: 0;
+    bottom: auto;
+    transform-origin: 0 0;
+    margin: 6px 0 0 6px;
+    max-width: calc(var(--w) * var(--z) * 1px - 12px);
+  }
+  /* the name keeps its room; the "N states · M frames" line gives way first */
+  .lp-section-chip b {
+    flex: 0 0 auto;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+  }
+  .lp-section-chip span {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 450;
+    color: var(--ui-fg-3);
+  }
+  .lp-section[data-hover] {
+    box-shadow: inset 0 0 0 calc(1px / var(--z)) var(--ui-accent);
+  }
+  .lp-section[data-selected] {
+    box-shadow: inset 0 0 0 calc(1.5px / var(--z)) var(--ui-accent);
+  }
+
+  /* row label */
+  .lp-rowlabel {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+  }
+  .lp-rowlabel-eyebrow {
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ui-fg-3);
+  }
+  .lp-rowlabel-title {
+    margin-top: 12px;
+    font-size: 28px;
+    line-height: 36px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--ui-fg);
+  }
+  .lp-rowlabel-desc {
+    margin-top: 14px;
+    font-size: 18px;
+    line-height: 27px;
+    color: var(--ui-fg-2);
+    white-space: pre-wrap;
+  }
+
+  /* zoomed out: constant-size compact title, truncated to the label column */
+  .lp-rowlabel-compact {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: max-content;
+    min-width: calc(var(--w) * var(--z) * 1px);
+    /* --room (world px free on the left, set when sections flow into columns) caps the spill */
+    max-width: min(240px, calc((var(--w) + var(--room, 100000)) * var(--z) * 1px));
+    transform: scale(calc(1 / var(--z)));
+    transform-origin: 100% 0;
+    text-align: right;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .lp-rowlabel-compact-eyebrow {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 9.5px;
+    line-height: 14px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ui-fg-3);
+  }
+  .lp-rowlabel-compact-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--ui-fg);
+  }
+
+  /* image node */
+  .lp-image {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--ui-panel-2);
+    box-shadow:
+      0 0 0 calc(1px / var(--z)) var(--ui-frame-line),
+      var(--ui-frame-shadow);
+  }
+
+  /* native node fallback */
+  .lp-native-missing {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border: calc(1px / var(--z)) dashed var(--ui-line-strong);
+    color: var(--ui-fg-3);
+    font-size: 14px;
+    text-align: center;
+  }
+
+  /* clip node */
+  .lp-clip-bg {
+    position: absolute;
+    inset: 0;
+    background-repeat: no-repeat;
+    pointer-events: none;
+  }
+  .lp-clip-frame {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+  }
+}
+
+/* ── React Flow overrides: unlayered like @xyflow/react/dist/base.css, more specific ── */
+.lp-canvas {
+  --z: 1;
+  background: var(--ui-canvas);
+}
+.lp-canvas .react-flow {
+  background: var(--ui-canvas);
+}
+.lp-canvas .react-flow__pane {
+  cursor: default;
+}
+.lp-canvas .react-flow__pane.draggable,
+.lp-canvas.tool-hand .react-flow__pane,
+.lp-canvas.tool-hand .react-flow__node {
+  cursor: grab;
+}
+.lp-canvas .react-flow__pane.dragging,
+.lp-canvas.tool-hand .react-flow__pane.dragging {
+  cursor: grabbing;
+}
+.lp-canvas.tool-comment .react-flow__pane,
+.lp-canvas.tool-note .react-flow__pane {
+  cursor: crosshair;
+}
+/* comment / note tools: every click goes to the pane (comment layer / note placement) */
+.lp-canvas.tool-comment .react-flow__node,
+.lp-canvas.tool-note .react-flow__node {
+  pointer-events: none !important;
+}
+.lp-canvas .react-flow__node {
+  cursor: default;
+}
+.lp-canvas .react-flow__node.draggable {
+  cursor: default;
+}
+.lp-canvas .react-flow__node.draggable.dragging {
+  cursor: grabbing;
+}
+.lp-canvas .react-flow__node:focus,
+.lp-canvas .react-flow__node:focus-visible {
+  outline: none;
+}
+/* marquee */
+.lp-canvas .react-flow__selection {
+  background: rgb(13 153 255 / 0.08);
+  border: 1px solid var(--ui-accent);
+  border-radius: 1px;
+}
+/* the group drag handle React Flow draws over a multi-selection would swallow clicks/double-clicks */
+.lp-canvas .react-flow__nodesselection {
+  display: none;
+}
+
+/* column headers of a screens section (zoomed out): constant on-screen size, bottom-aligned just
+   above the first row of frames, truncated to the column */
+@layer components {
+  .lp-colheads {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .lp-colhead {
+    position: absolute;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    width: calc(var(--cw) * var(--z) * 1px);
+    min-width: 40px;
+    transform: scale(calc(1 / var(--z)));
+    transform-origin: 0 100%;
+    padding-bottom: 4px;
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+  .lp-colhead b,
+  .lp-colhead span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lp-colhead b {
+    font-weight: 600;
+    color: var(--ui-fg);
+  }
+  .lp-colhead span {
+    color: var(--ui-label);
+  }
+}
+
+/* panel resize drag (shell/panels.tsx): one cursor everywhere, no text selection, frames don't eat the pointer */
+html[data-resizing],
+html[data-resizing] * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+html[data-resizing] iframe {
+  pointer-events: none;
+}
+
+/* Changes page: the changed places on both pictures, numbered like the list in the panel */
+@layer components {
+  .lp-marks {
+    position: absolute;
+    inset: 0;
+  }
+  .lp-mark {
+    --mark: #0d99ff;
+    position: absolute;
+    border-radius: calc(3px / var(--z));
+    box-shadow:
+      0 0 0 calc(1.5px / var(--z)) var(--mark),
+      0 0 0 calc(2.5px / var(--z)) rgb(255 255 255 / 0.55);
+  }
+  .lp-mark[data-tone="new"] {
+    --mark: #12a150;
+  }
+  .lp-mark[data-tone="gone"] {
+    --mark: #e5432d;
+  }
+  .lp-marks[data-picked] .lp-mark:not([data-on]) {
+    opacity: 0.25;
+  }
+  .lp-mark[data-on] {
+    box-shadow:
+      0 0 0 calc(2.5px / var(--z)) var(--mark),
+      0 0 0 calc(4px / var(--z)) rgb(255 255 255 / 0.7);
+    z-index: 1;
+  }
+  .lp-mark-n {
+    position: absolute;
+    left: 0;
+    top: 0;
+    /* outside the frame, on its left: never over the first letters of what it points at */
+    transform: translate(calc(-100% / var(--z) - 3px / var(--z)), 0) scale(calc(1 / var(--z)));
+    transform-origin: 0 0;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--mark);
+    color: #fff;
+    font-size: 11px;
+    line-height: 18px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+}
+
+/* Choose page: the bar over an option, constant size at any zoom, right above the frames' captions */
+@layer components {
+  .lp-pickbar {
+    position: absolute;
+    left: 0;
+    bottom: calc(26px / var(--z));
+    transform: scale(calc(1 / var(--z)));
+    transform-origin: 0 100%;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 36px;
+    padding: 4px;
+    border-radius: 9px;
+    background: var(--ui-panel);
+    box-shadow: 0 0 0 1px var(--ui-line-strong);
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ui-fg);
+    pointer-events: auto;
+  }
+  .lp-pickbar button {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 6px;
+    font-weight: 550;
+    background: var(--ui-active);
+  }
+  .lp-pickbar button:hover {
+    background: var(--ui-line-strong);
+  }
+  .lp-pickbar .lp-pickbar-name {
+    gap: 7px;
+    padding: 0 6px;
+    background: transparent;
+    font-weight: 500;
+  }
+  .lp-pickbar-name b {
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .lp-pickbar-name span {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ui-fg-2);
+  }
+  .lp-pickbar .lp-pickbar-yes {
+    background: var(--ui-accent-fill);
+    color: #fff;
+  }
+  .lp-pickbar .lp-pickbar-yes:hover {
+    background: var(--ui-accent-fill-hover);
+  }
+  .lp-pickbar-chosen {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 6px;
+    font-weight: 600;
+    color: #fff;
+    background: #12804a;
+  }
+  .lp-pickbar[data-state="no"] .lp-pickbar-name {
+    color: var(--ui-fg-3);
+  }
+}
+
+/* Work page: the bar over a screen (the bar of the Choose page with a state in it) */
+@layer components {
+  .lp-workbar {
+    bottom: calc(10px / var(--z));
+  }
+  .lp-workbar .lp-pickbar-name {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .lp-workbar .lp-pickbar-name span:last-child {
+    max-width: 210px;
+    color: var(--ui-fg);
+  }
+  /* the whole page in view: a line of text, so that it never covers the row above */
+  .lp-workbar--small {
+    bottom: calc(3px / var(--z));
+    height: 18px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    font-size: 11px;
+  }
+  .lp-workbar--small .lp-pickbar-name {
+    height: 18px;
+    padding: 0 2px;
+  }
+  .lp-pickbar .lp-workbar-state {
+    gap: 6px;
+    padding: 0 7px 0 9px;
+    font-weight: 500;
+  }
+}

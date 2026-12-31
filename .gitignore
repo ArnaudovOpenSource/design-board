@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+# local capture data of example projects
+.loupe/
+.scratch/
+fixtures/demo/
+fixtures/demo-board.json
+fixtures/demo-proposals/

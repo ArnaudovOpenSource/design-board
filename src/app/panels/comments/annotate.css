@@ -1,0 +1,1458 @@
+/* Sticky notes, comment pins + thread popovers, Comments and Audit panels.
+ * Chrome colors come from the --ui-* tokens (styles.css); --z is the camera zoom set on .lp-canvas. */
+
+/* ── sticky notes ────────────────────────────────────────────────────────── */
+.lp-note {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px;
+  color: #262626;
+  box-shadow:
+    0 0.5px 0 rgb(255 255 255 / 0.6) inset,
+    0 1px 2px rgb(0 0 0 / 0.14),
+    0 8px 20px -8px rgb(0 0 0 / 0.32);
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+.lp-note.is-selected,
+.lp-note.is-editing {
+  box-shadow:
+    0 0 0 calc(1.5px / var(--z, 1)) var(--ui-accent, #0d99ff),
+    0 1px 2px rgb(0 0 0 / 0.14),
+    0 8px 20px -8px rgb(0 0 0 / 0.32);
+}
+.lp-note-text {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 16px 18px 0;
+  font-size: 16px;
+  line-height: 23px;
+  font-weight: 450;
+  letter-spacing: -0.005em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-align: left;
+}
+.lp-note-text.is-empty {
+  color: rgb(0 0 0 / 0.35);
+  font-style: italic;
+}
+.lp-note-input {
+  flex: none;
+  width: 100%;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  line-height: 23px;
+  overflow: hidden;
+  cursor: text;
+  user-select: text;
+  padding-bottom: 0;
+}
+.lp-note-input::placeholder {
+  color: rgb(0 0 0 / 0.35);
+}
+.lp-note-foot {
+  flex: none;
+  height: 30px;
+  margin-top: auto;
+  padding: 0 18px 12px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  line-height: 14px;
+  color: rgb(0 0 0 / 0.5);
+  white-space: nowrap;
+}
+.lp-note-author {
+  font-weight: 650;
+  color: rgb(0 0 0 / 0.62);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lp-note-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--ui-raised, #383838);
+  box-shadow: var(--ui-shadow-pop, 0 8px 24px rgb(0 0 0 / 0.4));
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+}
+.lp-note-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14);
+  transition: transform 0.1s;
+}
+.lp-note-dot:hover {
+  transform: scale(1.12);
+}
+.lp-note-dot.is-on {
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.14),
+    0 0 0 2px var(--ui-raised, #383838),
+    0 0 0 3.5px var(--ui-accent, #0d99ff);
+}
+.lp-note-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--ui-line-strong, #4b4b4b);
+}
+.lp-note-del {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-fg-2, #b3b3b3);
+  cursor: pointer;
+}
+.lp-note-del:hover {
+  background: var(--ui-hover, rgb(255 255 255 / 0.06));
+  color: var(--ui-danger, #f3604a);
+}
+.react-flow__resize-control.handle.lp-note-handle {
+  width: calc(8px / var(--z, 1));
+  height: calc(8px / var(--z, 1));
+  border-radius: calc(2px / var(--z, 1));
+  border: calc(1.5px / var(--z, 1)) solid var(--ui-accent, #0d99ff);
+  background: #fff;
+}
+.react-flow__resize-control.line.lp-note-line {
+  border-color: transparent;
+}
+
+/* ── comment pins (world coordinates, constant screen size via 1/zoom) ──── */
+.lp-comments {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+.lp-pin-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.lp-pin-anchor.is-front {
+  z-index: 2;
+}
+.lp-pin-scale {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  transform: scale(calc(1 / var(--z, 1)));
+  transform-origin: 0 100%;
+}
+.lp-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 15px 15px 15px 3px;
+  background: var(--ui-raised, #383838);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.18),
+    0 4px 12px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+  pointer-events: auto;
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: 0 100%;
+}
+[data-ui="light"] .lp-pin {
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.1),
+    0 4px 12px rgb(0 0 0 / 0.16);
+}
+.lp-pin:hover {
+  transform: scale(1.08);
+}
+.lp-pin-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0;
+}
+.lp-pin.is-open {
+  box-shadow:
+    0 0 0 2px var(--ui-accent, #0d99ff),
+    0 4px 12px rgb(0 0 0 / 0.35);
+}
+.lp-pin.is-resolved .lp-pin-avatar {
+  background: var(--ui-fg-3, #7d7d7d) !important;
+}
+.lp-pin.is-resolved {
+  opacity: 0.75;
+}
+.lp-pin.is-draft {
+  background: var(--ui-accent, #0d99ff);
+  cursor: default;
+}
+.lp-pin.is-draft .lp-pin-avatar {
+  box-shadow: 0 0 0 2px #fff;
+}
+.lp-pin-count {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ui-on-accent, #fff);
+  background: var(--ui-accent, #0d99ff);
+  box-shadow: 0 0 0 1.5px var(--ui-raised, #383838);
+}
+.lp-pin-pulse {
+  position: absolute;
+  left: -6px;
+  bottom: -6px;
+  width: 42px;
+  height: 42px;
+  border-radius: 21px 21px 21px 6px;
+  border: 2px solid var(--ui-accent, #0d99ff);
+  animation: lp-pin-pulse 0.9s ease-out 3;
+  pointer-events: none;
+  opacity: 0;
+}
+@keyframes lp-pin-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.lp-pin-peek {
+  position: absolute;
+  left: 38px;
+  bottom: 2px;
+  width: max-content;
+  max-width: 260px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--ui-raised, #383838);
+  box-shadow: var(--ui-shadow-pop);
+  color: var(--ui-fg, #f2f2f2);
+  font-size: 12px;
+  line-height: 17px;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.12s, transform 0.12s;
+  pointer-events: none;
+  text-align: left;
+}
+.lp-pin-anchor:hover .lp-pin-peek {
+  opacity: 1;
+  transform: none;
+}
+.lp-pin-peek b {
+  font-weight: 650;
+}
+.lp-pin-peek span {
+  color: var(--ui-fg-3, #7d7d7d);
+}
+.lp-pin-peek p {
+  margin: 2px 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--ui-fg-2, #b3b3b3);
+}
+
+/* element outline of an open element-anchored thread */
+.lp-comment-el {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 calc(1.5px / var(--z, 1)) var(--ui-accent, #0d99ff),
+    0 0 0 calc(4px / var(--z, 1)) rgb(13 153 255 / 0.18);
+}
+
+/* ── thread popover / composer (constant screen size) ────────────────────── */
+.lp-pop-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 3;
+}
+.lp-pop-scale {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: scale(calc(1 / var(--z, 1)));
+  transform-origin: 0 0;
+}
+.lp-pop {
+  position: absolute;
+  width: 320px;
+  border-radius: 12px;
+  background: var(--ui-raised, #383838);
+  box-shadow: var(--ui-shadow-pop, 0 10px 32px rgb(0 0 0 / 0.5));
+  color: var(--ui-fg, #f2f2f2);
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 17px;
+  pointer-events: auto;
+  cursor: default;
+  user-select: text;
+  -webkit-font-smoothing: antialiased;
+  animation: lp-pop 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[data-ui="light"] .lp-pop {
+  background: #fff;
+}
+.lp-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--ui-line-soft, rgb(255 255 255 / 0.07));
+}
+.lp-pop-ctx {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: var(--ui-fg-3, #7d7d7d);
+}
+.lp-pop-ctx b {
+  color: var(--ui-fg-2, #b3b3b3);
+  font-weight: 600;
+}
+.lp-icon-btn {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-fg-2, #b3b3b3);
+  cursor: pointer;
+}
+.lp-icon-btn:hover {
+  background: var(--ui-hover, rgb(255 255 255 / 0.06));
+  color: var(--ui-fg, #f2f2f2);
+}
+.lp-icon-btn.is-on {
+  color: var(--ui-ok, #3ccf7f);
+}
+.lp-icon-btn.is-danger:hover {
+  color: var(--ui-danger, #f3604a);
+}
+.lp-pop-resolved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 11.5px;
+  color: var(--ui-ok, #3ccf7f);
+  background: color-mix(in srgb, var(--ui-ok, #3ccf7f) 10%, transparent);
+}
+.lp-pop-resolved button {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--ui-accent-fg, #6cc0ff);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* inline "Delete this thread?" confirm (same pattern as proposals and token sets) */
+.lp-pop-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 8px 12px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--ui-fg, #f2f2f2);
+  background: color-mix(in srgb, var(--ui-danger, #f3604a) 10%, transparent);
+  border-bottom: 1px solid var(--ui-line-soft, rgb(255 255 255 / 0.07));
+}
+.lp-pop-confirm span {
+  flex: 1;
+  min-width: 0;
+}
+.lp-pop-confirm button {
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--ui-fg, #f2f2f2);
+  background: var(--ui-hover, rgb(255 255 255 / 0.06));
+}
+.lp-pop-confirm button.lp-pop-confirm-danger {
+  color: #fff;
+  background: #c8371f;
+}
+.lp-pop-confirm button:hover {
+  filter: brightness(1.12);
+}
+.lp-msgs {
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+.lp-msg {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.lp-msg + .lp-msg {
+  border-top: 1px solid var(--ui-line-soft, rgb(255 255 255 / 0.07));
+}
+.lp-avatar {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+}
+.lp-msg-main {
+  min-width: 0;
+  flex: 1;
+}
+.lp-msg-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.lp-msg-author {
+  font-weight: 650;
+  color: var(--ui-fg, #f2f2f2);
+}
+.lp-msg-time {
+  font-size: 11px;
+  color: var(--ui-fg-3, #7d7d7d);
+}
+.lp-msg-text {
+  margin-top: 2px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ui-fg, #f2f2f2);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.lp-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 10px 10px 12px;
+  border-top: 1px solid var(--ui-line-soft, rgb(255 255 255 / 0.07));
+}
+.lp-compose.is-first {
+  border-top: 0;
+}
+.lp-compose textarea {
+  flex: 1;
+  min-height: 32px;
+  max-height: 160px;
+  padding: 7px 10px;
+  border: 1px solid var(--ui-line-strong, #4b4b4b);
+  border-radius: 8px;
+  outline: none;
+  resize: none;
+  background: var(--ui-panel-2, #252525);
+  color: var(--ui-fg, #f2f2f2);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.lp-compose textarea:focus {
+  border-color: var(--ui-accent, #0d99ff);
+}
+.lp-send {
+  height: 32px;
+  flex: none;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ui-accent, #0d99ff);
+  color: var(--ui-on-accent, #fff);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lp-send:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.lp-pop-hint {
+  padding: 0 12px 10px;
+  font-size: 10.5px;
+  color: var(--ui-fg-3, #7d7d7d);
+}
+.lp-menu {
+  position: absolute;
+  right: 6px;
+  top: 38px;
+  z-index: 2;
+  min-width: 160px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--ui-raised, #383838);
+  box-shadow: var(--ui-shadow-pop);
+}
+.lp-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--ui-fg, #f2f2f2);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.lp-menu button:hover {
+  background: var(--ui-accent, #0d99ff);
+  color: #fff;
+}
+
+/* ── panels (Comments · Audit) ───────────────────────────────────────────── */
+.lp-panel {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ui-fg, #f2f2f2);
+}
+.lp-panel-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.lp-panel-sec {
+  padding: 10px 12px 12px;
+  border-bottom: 1px solid var(--ui-line-soft, rgb(255 255 255 / 0.07));
+}
+.lp-panel-sec:last-child {
+  border-bottom: 0;
+}
+.lp-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ui-fg, #f2f2f2);
+}
+.lp-panel-title .lp-panel-count {
+  font-weight: 500;
+  color: var(--ui-fg-3, #7d7d7d);
+}
+.lp-panel-title .lp-panel-act {
+  margin-left: auto;
+}
+.lp-panel-sub {
+  font-size: 11px;
+  color: var(--ui-fg-3, #7d7d7d);
+}
+.lp-seg {
+  display: flex;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--ui-panel-2, #252525);
+}
+.lp-seg button {
+  flex: 1;
+  height: 22px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ui-fg-2, #b3b3b3);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lp-seg button.is-on {
+  background: var(--ui-raised, #383838);
+  color: var(--ui-fg, #f2f2f2);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+}
+[data-ui="light"] .lp-seg button.is-on {
+  background: #fff;
+}
+.lp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.lp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ui-fg-2, #b3b3b3);
+  cursor: pointer;
+}
+.lp-check input {
+  accent-color: var(--ui-accent, #0d99ff);
+  margin: 0;
+}
+.lp-input {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: var(--ui-panel-2, #252525);
+  color: var(--ui-fg, #f2f2f2);
+  font: inherit;
+  outline: none;
+  min-width: 0;
+}
+.lp-input:hover {
+  border-color: var(--ui-line-strong, #4b4b4b);
+}
+.lp-input:focus {
+  border-color: var(--ui-accent, #0d99ff);
+}
+.lp-btn {
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--ui-active, rgb(255 255 255 / 0.1));
+  color: var(--ui-fg, #f2f2f2);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lp-btn:hover {
+  background: color-mix(in srgb, var(--ui-fg, #f2f2f2) 16%, transparent);
+}
+.lp-btn.is-primary {
+  background: var(--ui-accent, #0d99ff);
+  color: var(--ui-on-accent, #fff);
+}
+.lp-btn.is-primary:hover {
+  background: var(--ui-accent-hover, #2aa5ff);
+}
+.lp-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ui-accent-fg, #6cc0ff);
+  font: inherit;
+  cursor: pointer;
+}
+.lp-link:hover {
+  text-decoration: underline;
+}
+
+/* thread list */
+.lp-thread {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--ui-line-soft, rgb(255 255 255 / 0.07));
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lp-thread:hover {
+  background: var(--ui-hover, rgb(255 255 255 / 0.06));
+}
+.lp-thread.is-open {
+  background: var(--ui-accent-soft, rgb(13 153 255 / 0.2));
+}
+.lp-thread.is-resolved .lp-avatar {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.lp-thread-main {
+  flex: 1;
+  min-width: 0;
+}
+.lp-thread-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.lp-thread-meta .lp-msg-time {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.lp-thread-text {
+  margin-top: 2px;
+  color: var(--ui-fg, #f2f2f2);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.lp-thread-where {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ui-fg-3, #7d7d7d);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lp-thread-where span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lp-thread-foot {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-fg-3, #7d7d7d);
+}
+.lp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--ui-hover, rgb(255 255 255 / 0.06));
+  color: var(--ui-fg-2, #b3b3b3);
+}
+.lp-tag.is-ok {
+  color: var(--ui-ok, #3ccf7f);
+  background: color-mix(in srgb, var(--ui-ok, #3ccf7f) 12%, transparent);
+}
+.lp-tag.is-bad {
+  color: var(--ui-danger, #f3604a);
+  background: color-mix(in srgb, var(--ui-danger, #f3604a) 12%, transparent);
+}
+.lp-tag.is-warn {
+  color: var(--ui-warn, #f5c04a);
+  background: color-mix(in srgb, var(--ui-warn, #f5c04a) 14%, transparent);
+}
+.lp-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--ui-fg-3, #7d7d7d);
+}
+.lp-empty b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--ui-fg-2, #b3b3b3);
+}
+.lp-toast {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 52px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ui-fg, #f2f2f2);
+  color: var(--ui-canvas, #1e1e1e);
+  font-weight: 500;
+  text-align: center;
+  animation: lp-pop 120ms ease-out;
+  pointer-events: none;
+}
+.lp-panel-foot {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--ui-line, #383838);
+}
+.lp-panel-foot .lp-btn {
+  flex: 1;
+}
+
+/* audit panel */
+.lp-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+.lp-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--ui-panel-2, #252525);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lp-stat:hover {
+  background: var(--ui-hover, rgb(255 255 255 / 0.06));
+  box-shadow: inset 0 0 0 1px var(--ui-line-strong, #4b4b4b);
+}
+.lp-stat b {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.lp-stat.is-bad b {
+  color: var(--ui-danger, #f3604a);
+}
+.lp-stat.is-warn b {
+  color: var(--ui-warn, #f5c04a);
+}
+.lp-stat.is-ok b {
+  color: var(--ui-ok, #3ccf7f);
+}
+.lp-stat span {
+  color: var(--ui-fg-3, #7d7d7d);
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lp-issue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  width: calc(100% + 12px);
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lp-issue:hover {
+  background: var(--ui-hover, rgb(255 255 255 / 0.06));
+}
+.lp-issue-main {
+  flex: 1;
+  min-width: 0;
+}
+.lp-issue-title {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ui-fg, #f2f2f2);
+}
+.lp-issue-sub {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ui-fg-3, #7d7d7d);
+  font-size: 10.5px;
+}
+.lp-issue-num {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.lp-issue-num.is-bad {
+  color: var(--ui-danger, #f3604a);
+}
+.lp-aa {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgb(127 127 127 / 0.3);
+}
+.lp-chip {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgb(127 127 127 / 0.35);
+}
+.lp-mono {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+}
+.lp-boardlinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 4px;
+}
+
+/* Audit tab: re-check contrast with the active token set */
+.lp-setcheck {
+  background: color-mix(in srgb, var(--ui-accent, #0d99ff) 7%, transparent);
+}
+.lp-setcheck .lp-link[disabled] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.lp-setcheck-result {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ui-fg-2, #b3b3b3);
+}
+.lp-setcheck-result .is-ok {
+  color: var(--ui-ok, #3ccf7f);
+}
+.lp-setcheck-result .is-bad {
+  color: var(--ui-danger, #f3604a);
+}
+.lp-setcheck-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lp-setcheck-row:hover {
+  background: var(--ui-hover, rgb(255 255 255 / 0.06));
+}
+.lp-setcheck-sw {
+  flex: none;
+  width: 26px;
+  height: 18px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: inset 0 0 0 1px rgb(127 127 127 / 0.3);
+}
+.lp-setcheck-txt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lp-setcheck-num {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-fg-3, #9a9a9a);
+}
+
+/* a thread on another locale's version of this frame */
+.lp-pin.is-ghost {
+  opacity: 0.6;
+  filter: saturate(0.4);
+}
+.lp-pin.is-ghost:hover {
+  opacity: 1;
+  filter: none;
+}
+.lp-pin-ghost {
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  transform: translateX(-50%);
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 12px;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+
+/* ── collab: @mentions and the agent (agent-bridge agent; docs/COLLAB.md §7) ──
+ * --agent is the agent's colour (set inline from the server's collab.agent; #d97757 by default). */
+
+/* mention autocomplete (portalled to <body>, fixed at the caret) */
+.lp-mention-menu {
+  position: fixed;
+  z-index: 10050;
+  min-width: 208px;
+  max-width: 280px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--ui-raised, #383838);
+  box-shadow: var(--ui-shadow-pop, 0 10px 32px rgb(0 0 0 / 0.5));
+  color: var(--ui-fg, #f2f2f2);
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  -webkit-font-smoothing: antialiased;
+  animation: lp-pop 90ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  user-select: none;
+}
+[data-ui="light"] .lp-mention-menu {
+  background: #fff;
+}
+.lp-mention-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px 0 5px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lp-mention-item.is-on {
+  background: var(--ui-accent-fill, #0b78c9);
+  color: var(--ui-on-accent, #fff);
+}
+.lp-mention-av {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+.lp-mention-item.is-on .lp-mention-av {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85);
+}
+.lp-mention-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 550;
+}
+.lp-mention-hint {
+  margin-left: auto;
+  padding-left: 14px;
+  font-size: 11px;
+  color: var(--ui-fg-3, #9a9a9a);
+}
+.lp-mention-item.is-on .lp-mention-hint {
+  color: rgb(255 255 255 / 0.82);
+}
+
+/* @mentions inside text: chrome (popover, panel) and paper (notes) */
+.lp-mention {
+  padding: 0 2px;
+  margin: 0 -1px;
+  border-radius: 3px;
+  font-weight: 600;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.lp-mention.is-agent {
+  color: #f0a081;
+  background: rgb(217 119 87 / 0.18);
+}
+[data-ui="light"] .lp-mention.is-agent {
+  color: #a84a28;
+  background: rgb(217 119 87 / 0.14);
+}
+.lp-note .lp-mention {
+  background: rgb(0 0 0 / 0.07);
+}
+.lp-note .lp-mention.is-agent {
+  color: #9c4322;
+  background: rgb(217 119 87 / 0.17);
+}
+.lp-empty .lp-mention {
+  font-weight: 600;
+}
+
+/* the agent's avatar, its messages and its "Agent" tag */
+.lp-agent-av {
+  color: #fff;
+}
+.lp-msg.is-agent {
+  background: color-mix(in srgb, var(--agent, #d97757) 6%, transparent);
+}
+.lp-agent-badge {
+  align-self: center;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #f0a081;
+  background: rgb(217 119 87 / 0.16);
+}
+[data-ui="light"] .lp-agent-badge {
+  color: #a84a28;
+}
+
+/* "Assigned to Claude ×" under the thread header */
+.lp-assign-row {
+  display: flex;
+  padding: 8px 12px 2px;
+}
+.lp-assign-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 3px 0 3px;
+  border-radius: 11px;
+  font-size: 11px;
+  color: var(--ui-fg-2, #b3b3b3);
+  background: var(--ui-hover, rgb(255 255 255 / 0.06));
+}
+.lp-assign-chip > span:not(.lp-avatar) {
+  padding-left: 3px;
+}
+.lp-assign-chip.is-agent {
+  background: rgb(217 119 87 / 0.14);
+}
+.lp-assign-chip b {
+  font-weight: 650;
+  color: var(--ui-fg, #f2f2f2);
+}
+.lp-assign-x {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ui-fg-3, #9a9a9a);
+  cursor: pointer;
+}
+.lp-assign-x:hover {
+  color: var(--ui-fg, #f2f2f2);
+  background: var(--ui-active, rgb(255 255 255 / 0.1));
+}
+
+/* waiting / working line above the composer */
+.lp-agent-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--ui-line-soft, rgb(255 255 255 / 0.07));
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--ui-fg-2, #b3b3b3);
+}
+.lp-agent-status.is-working {
+  color: var(--ui-fg, #f2f2f2);
+  background: color-mix(in srgb, var(--agent, #d97757) 8%, transparent);
+}
+.lp-agent-status .lp-agent-pulse {
+  margin: 0 4px;
+}
+.lp-agent-status-dim {
+  color: var(--ui-fg-3, #9a9a9a);
+}
+.lp-agent-pulse {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--agent, #d97757);
+}
+.lp-agent-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1.5px solid var(--agent, #d97757);
+  animation: lp-agent-pulse 1.6s ease-out infinite;
+}
+.lp-agent-pulse.is-sm {
+  width: 6px;
+  height: 6px;
+}
+.lp-agent-pulse.is-sm::after {
+  inset: -2px;
+  border-width: 1px;
+}
+@keyframes lp-agent-pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+/* thread-list status tag */
+.lp-thread-foot > span {
+  white-space: nowrap;
+}
+.lp-agent-tag {
+  flex: none;
+  gap: 4px;
+  color: var(--ui-fg-2, #b3b3b3);
+}
+.lp-agent-tag svg {
+  color: var(--agent, #d97757);
+}
+.lp-agent-tag.is-working {
+  color: #f0a081;
+  background: rgb(217 119 87 / 0.14);
+}
+[data-ui="light"] .lp-agent-tag.is-working {
+  color: #a84a28;
+}
+.lp-thread-reply {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ui-fg-2, #b3b3b3);
+}
+
+/* the "Claude" toggle in the Comments panel title */
+.lp-agent-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--ui-line-strong, #4b4b4b);
+  border-radius: 11px;
+  background: none;
+  color: var(--ui-fg-2, #b3b3b3);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lp-agent-filter svg {
+  color: var(--agent, #d97757);
+}
+.lp-agent-filter:hover {
+  color: var(--ui-fg, #f2f2f2);
+  background: var(--ui-hover, rgb(255 255 255 / 0.06));
+}
+.lp-agent-filter.is-on {
+  color: var(--ui-fg, #f2f2f2);
+  border-color: color-mix(in srgb, var(--agent, #d97757) 55%, transparent);
+  background: color-mix(in srgb, var(--agent, #d97757) 16%, transparent);
+}
+.lp-agent-filter-n {
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--agent, #d97757);
+}
+
+/* agent badge on a comment pin (top-left; the reply count sits top-right) */
+.lp-pin-agent {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  box-shadow: 0 0 0 1.5px var(--ui-raised, #383838);
+}
+[data-ui="light"] .lp-pin-agent {
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.lp-pin-agent.is-working::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1.5px solid var(--agent, #d97757);
+  animation: lp-agent-pulse 1.6s ease-out infinite;
+}
+.lp-pin-agent.is-answered {
+  opacity: 0.7;
+}
+.lp-pin-peek-agent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 11px;
+  color: #f0a081;
+}
+[data-ui="light"] .lp-pin-peek-agent {
+  color: #a84a28;
+}
+.lp-pin-peek-agent svg {
+  color: var(--agent, #d97757);
+}
+
+/* the agent on a sticky note (paper colours, scaled with the note) */
+.lp-note-agent {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 8px 14px 0;
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  line-height: 17px;
+  color: rgb(0 0 0 / 0.72);
+  background: rgb(0 0 0 / 0.055);
+}
+.lp-note-agent.is-working {
+  align-items: center;
+  background: rgb(217 119 87 / 0.14);
+  color: #7d3519;
+}
+.lp-note-agent.is-working .lp-agent-pulse {
+  margin: 0 4px 0 3px;
+}
+.lp-note-agent.is-done {
+  background: rgb(255 255 255 / 0.55);
+}
+.lp-note-agent-av {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--agent, #d97757);
+}
+.lp-note-agent-text {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.lp-note-agent-text b {
+  font-weight: 650;
+}
+/* "Assign to Claude" in the note toolbar (same button as delete) */
+.lp-note-assign:hover {
+  color: var(--agent, #d97757);
+}
+.lp-note-assign.is-on {
+  color: #fff;
+  background: var(--agent, #d97757);
+}
+.lp-note-assign.is-on:hover {
+  color: #fff;
+  background: color-mix(in srgb, var(--agent, #d97757) 85%, black);
+}
+.lp-note-author.is-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.lp-pop-hint-agent {
+  font-weight: 600;
+  color: #f0a081;
+}
+[data-ui="light"] .lp-pop-hint-agent {
+  color: #a84a28;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-agent-pulse::after,
+  .lp-pin-agent.is-working::after {
+    animation: none;
+    opacity: 0.45;
+    transform: scale(1.3);
+  }
+}

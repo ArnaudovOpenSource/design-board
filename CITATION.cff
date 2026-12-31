@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: If you use or build on this software, please cite it as below.
+type: software
+title: Design Board
+version: 0.1.0
+date-released: "2026-12-31"
+authors:
+  - family-names: Arnaudov
+    given-names: Anton
+    affiliation: Arnaudov Open Source
+repository-code: https://github.com/ArnaudovOpenSource/design-board
+url: https://github.com/ArnaudovOpenSource/design-board
+license-url: https://github.com/ArnaudovOpenSource/design-board/blob/main/LICENSE
